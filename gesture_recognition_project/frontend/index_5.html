@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCTV Smile Authentication</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --danger: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #34495e;
+            --background: #1a2530;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--background), #2c3e50);
+            color: var(--light);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-gap: 30px;
+            margin: 0 auto;
+        }
+        
+        .auth-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .video-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, var(--secondary), var(--success));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #bdc3c7;
+            font-size: 1.1rem;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--light);
+        }
+        
+        input {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--light);
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 0 2px var(--secondary);
+        }
+        
+        .btn {
+            padding: 15px 25px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        
+        .btn-primary {
+            background: var(--secondary);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #27ae60;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background: #e67e22;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .btn-icon {
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+        
+        .video-container {
+            width: 100%;
+            height: 400px;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        
+        #videoFeed {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .face-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .face-mesh {
+            position: absolute;
+            border: 2px solid var(--secondary);
+            border-radius: 50%;
+            width: 200px;
+            height: 200px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .face-detected .face-mesh {
+            opacity: 1;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .status-label {
+            font-weight: 600;
+        }
+        
+        .status-value {
+            font-weight: 400;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-waiting {
+            background-color: var(--warning);
+        }
+        
+        .status-detecting {
+            background-color: var(--secondary);
+        }
+        
+        .status-calibrating {
+            background-color: var(--warning);
+            animation: pulse 1.5s infinite;
+        }
+        
+        .status-smiling {
+            background-color: var(--success);
+            animation: pulse 1s infinite;
+        }
+        
+        .status-verified {
+            background-color: var(--success);
+            animation: pulse 0.5s infinite;
+        }
+        
+        .progress-container {
+            margin-top: 15px;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 5px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--secondary), var(--success));
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .progress-text {
+            font-size: 0.9rem;
+            text-align: right;
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .history-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .history-panel h3 {
+            margin-bottom: 15px;
+            color: var(--secondary);
+        }
+        
+        .history-item {
+            padding: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.9rem;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-size: 1.5rem;
+        }
+        
+        .user-details {
+            flex: 1;
+        }
+        
+        .user-name {
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+        
+        .user-role {
+            color: #bdc3c7;
+            font-size: 0.9rem;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        /* Login Screen */
+        .login-container {
+            width: 100%;
+            max-width: 400px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .login-title {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .login-btn {
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        /* Success Screen */
+        .success-container {
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .success-icon {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            color: var(--success);
+        }
+        
+        .success-message {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen" class="login-container">
+        <h1 class="login-title">🔐 Smile Authentication</h1>
+        <p class="subtitle">Please log in to access the system</p>
+        
+        <div class="form-group">
+            <label for="loginUsername">Username</label>
+            <input type="text" id="loginUsername" placeholder="Enter your username">
+        </div>
+        
+        <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" placeholder="Enter your password">
+        </div>
+        
+        <button class="btn btn-primary login-btn" onclick="login()">
+            <span class="btn-icon">→</span> Login to System
+        </button>
+        
+        <div style="text-align: center; margin-top: 20px;">
+            <a href="#" onclick="showRegister()" style="color: var(--secondary);">Don't have an account? Register</a>
+        </div>
+    </div>
+
+    <!-- Register Screen -->
+    <div id="registerScreen" class="login-container" style="display: none;">
+        <h1 class="login-title">👤 User Registration</h1>
+        <p class="subtitle">Create a new account for smile authentication</p>
+        
+        <div class="form-group">
+            <label for="regUsername">Username</label>
+            <input type="text" id="regUsername" placeholder="Choose a username">
+        </div>
+        
+        <div class="form-group">
+            <label for="regPassword">Password</label>
+            <input type="password" id="regPassword" placeholder="Create a password">
+        </div>
+        
+        <div class="form-group">
+            <label for="regConfirmPassword">Confirm Password</label>
+            <input type="password" id="regConfirmPassword" placeholder="Confirm your password">
+        </div>
+        
+        <button class="btn btn-primary login-btn" onclick="register()">
+            <span class="btn-icon">✓</span> Register Account
+        </button>
+        
+        <div style="text-align: center; margin-top: 20px;">
+            <a href="#" onclick="showLogin()" style="color: var(--secondary);">Already have an account? Login</a>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="appScreen" class="container" style="display: none;">
+        <div class="auth-panel">
+            <h1>CCTV Smile Authentication</h1>
+            <p class="subtitle">Secure access with facial recognition</p>
+            
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <div class="user-details">
+                    <div class="user-name" id="userName">User</div>
+                    <div class="user-role">Authenticated User</div>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="userNameInput">Your Name</label>
+                <input type="text" id="userNameInput" placeholder="Enter your full name">
+            </div>
+            
+            <button class="btn btn-primary" id="setNameBtn" onclick="setUserName()">
+                <span class="btn-icon">👤</span> Set User Name
+            </button>
+            
+            <div class="status-panel">
+                <div class="status-item">
+                    <span class="status-label">Authentication Status:</span>
+                    <span class="status-value">
+                        <span class="status-indicator status-waiting" id="statusIndicator"></span>
+                        <span id="statusText">Waiting for setup</span>
+                    </span>
+                </div>
+                
+                <div class="status-item">
+                    <span class="status-label">Face Detection:</span>
+                    <span class="status-value" id="faceStatus">Not detected</span>
+                </div>
+                
+                <div class="status-item">
+                    <span class="status-label">Smile Detection:</span>
+                    <span class="status-value" id="smileStatus">Inactive</span>
+                </div>
+                
+                <div class="status-item">
+                    <span class="status-label">SFR Value:</span>
+                    <span class="status-value" id="sfrValue">0.000</span>
+                </div>
+                
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="calibrationBar"></div>
+                    </div>
+                    <div class="progress-text" id="calibrationText">Calibration not started</div>
+                </div>
+                
+                <div class="progress-container">
+                    <div class="status-item">
+                        <span class="status-label">Smile Timer:</span>
+                        <span class="status-value" id="smileTimer">0.0s / 2.0s</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="smileTimerBar"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button class="btn btn-primary" id="startCameraBtn" onclick="startCamera()">
+                    <span class="btn-icon">📹</span> Start Camera
+                </button>
+                
+                <button class="btn btn-warning" id="calibrateBtn" onclick="calibrateSystem()" disabled>
+                    <span class="btn-icon">⚙️</span> Calibrate
+                </button>
+                
+                <button class="btn btn-success" id="authBtn" onclick="startAuthentication()" disabled>
+                    <span class="btn-icon">🔐</span> Authenticate
+                </button>
+                
+                <button class="btn btn-danger" id="logoutBtn" onclick="logout()">
+                    <span class="btn-icon">🚪</span> Logout
+                </button>
+            </div>
+        </div>
+        
+        <div class="video-panel">
+            <div class="video-container">
+                <img id="videoFeed" src="" alt="Live Camera Feed">
+                <div class="face-overlay">
+                    <div class="face-mesh" id="faceMesh"></div>
+                </div>
+            </div>
+            
+            <div class="history-panel">
+                <h3>Authentication History</h3>
+                <div id="historyList">
+                    <div class="history-item">System initialized. Please set up your profile.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Screen -->
+    <div id="successScreen" class="login-container" style="display: none; text-align: center;">
+        <div class="success-icon">✅</div>
+        <h1 class="success-message">Authentication Successful!</h1>
+        <p>Welcome <span id="welcomeUser">User</span>, you've been successfully authenticated.</p>
+        
+        <div class="controls" style="margin-top: 30px;">
+            <button class="btn btn-primary" onclick="returnToApp()">
+                <span class="btn-icon">↶</span> Back to App
+            </button>
+            <button class="btn btn-danger" onclick="logout()">
+                <span class="btn-icon">🚪</span> Logout
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Application State
+        const state = {
+            currentUser: null,
+            isLoggedIn: false,
+            isCameraActive: false,
+            isCalibrated: false,
+            isAuthenticating: false,
+            smileStartTime: 0,
+            smileTimerInterval: null,
+            authenticationHistory: [],
+            users: JSON.parse(localStorage.getItem('smileAuthUsers')) || {}
+        };
+
+        // DOM Elements
+        const loginScreen = document.getElementById('loginScreen');
+        const registerScreen = document.getElementById('registerScreen');
+        const appScreen = document.getElementById('appScreen');
+        const successScreen = document.getElementById('successScreen');
+        
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const faceStatus = document.getElementById('faceStatus');
+        const smileStatus = document.getElementById('smileStatus');
+        const sfrValue = document.getElementById('sfrValue');
+        const calibrationBar = document.getElementById('calibrationBar');
+        const calibrationText = document.getElementById('calibrationText');
+        const smileTimer = document.getElementById('smileTimer');
+        const smileTimerBar = document.getElementById('smileTimerBar');
+        const historyList = document.getElementById('historyList');
+        const userAvatar = document.getElementById('userAvatar');
+        const userName = document.getElementById('userName');
+        const welcomeUser = document.getElementById('welcomeUser');
+        const videoFeed = document.getElementById('videoFeed');
+        const faceMesh = document.getElementById('faceMesh');
+        const videoContainer = document.querySelector('.video-container');
+        
+        const startCameraBtn = document.getElementById('startCameraBtn');
+        const calibrateBtn = document.getElementById('calibrateBtn');
+        const authBtn = document.getElementById('authBtn');
+
+        // Show login screen
+        function showLogin() {
+            loginScreen.style.display = 'block';
+            registerScreen.style.display = 'none';
+        }
+
+        // Show register screen
+        function showRegister() {
+            loginScreen.style.display = 'none';
+            registerScreen.style.display = 'block';
+        }
+
+        // Login function
+        function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!username || !password) {
+                alert('Please enter both username and password');
+                return;
+            }
+            
+            if (state.users[username] && state.users[username].password === password) {
+                state.currentUser = username;
+                state.isLoggedIn = true;
+                loginScreen.style.display = 'none';
+                appScreen.style.display = 'grid';
+                updateUserInfo();
+                addToHistory('User logged in successfully');
+                updateStatus('Ready for setup', 'waiting');
+            } else {
+                alert('Invalid username or password');
+            }
+        }
+
+        // Register function
+        function register() {
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            const confirmPassword = document.getElementById('regConfirmPassword').value;
+            
+            if (!username || !password) {
+                alert('Please enter both username and password');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                alert('Passwords do not match');
+                return;
+            }
+            
+            if (state.users[username]) {
+                alert('Username already exists');
+                return;
+            }
+            
+            state.users[username] = {
+                password: password,
+                name: '',
+                createdAt: new Date().toISOString()
+            };
+            
+            localStorage.setItem('smileAuthUsers', JSON.stringify(state.users));
+            alert('Registration successful! Please log in.');
+            showLogin();
+        }
+
+        // Logout function
+        function logout() {
+            state.isLoggedIn = false;
+            state.currentUser = null;
+            stopSystem();
+            appScreen.style.display = 'none';
+            successScreen.style.display = 'none';
+            loginScreen.style.display = 'block';
+            
+            // Clear login form
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+
+        // Update user info in UI
+        function updateUserInfo() {
+            if (state.currentUser) {
+                const user = state.users[state.currentUser];
+                userName.textContent = user.name || state.currentUser;
+                welcomeUser.textContent = user.name || state.currentUser;
+                userAvatar.textContent = (user.name || state.currentUser).charAt(0).toUpperCase();
+                
+                if (user.name) {
+                    document.getElementById('userNameInput').value = user.name;
+                }
+            }
+        }
+
+        // Set user name
+        function setUserName() {
+            const name = document.getElementById('userNameInput').value;
+            if (!name) {
+                alert('Please enter your name');
+                return;
+            }
+            
+            if (state.currentUser) {
+                state.users[state.currentUser].name = name;
+                localStorage.setItem('smileAuthUsers', JSON.stringify(state.users));
+                updateUserInfo();
+                addToHistory(`User name set to: ${name}`);
+                updateStatus('User name set. Ready to start camera.', 'waiting');
+            }
+        }
+
+        // Start camera
+        function startCamera() {
+            if (state.isCameraActive) {
+                alert("Camera is already active!");
+                return;
+            }
+            
+            updateStatus('Starting camera...', 'detecting');
+            
+            // Simulate camera initialization
+            setTimeout(() => {
+                state.isCameraActive = true;
+                videoFeed.src = "https://placehold.co/600x400/000000/FFFFFF?text=Live+Camera+Feed";
+                updateStatus('Camera active. Please position your face in frame.', 'detecting');
+                faceStatus.textContent = 'Searching...';
+                startCameraBtn.disabled = true;
+                calibrateBtn.disabled = false;
+                
+                // Simulate face detection after a moment
+                setTimeout(() => {
+                    videoContainer.classList.add('face-detected');
+                    faceStatus.textContent = 'Detected';
+                    updateStatus('Face detected. Ready for calibration.', 'calibrating');
+                    addToHistory('Face detected in frame');
+                }, 2000);
+            }, 1500);
+        }
+
+        // Calibrate system
+        function calibrateSystem() {
+            if (!state.isCameraActive) {
+                alert("Please start the camera first!");
+                return;
+            }
+            
+            updateStatus('Calibrating system... Please maintain a neutral expression.', 'calibrating');
+            calibrateBtn.disabled = true;
+            
+            // Simulate calibration process
+            let progress = 0;
+            const calibrationInterval = setInterval(() => {
+                progress += 10;
+                calibrationBar.style.width = `${progress}%`;
+                calibrationText.textContent = `Calibrating... ${progress}%`;
+                
+                if (progress >= 100) {
+                    clearInterval(calibrationInterval);
+                    state.isCalibrated = true;
+                    updateStatus('Calibration complete! Ready for authentication.', 'waiting');
+                    authBtn.disabled = false;
+                    calibrationText.textContent = 'Calibration complete';
+                    
+                    // Set simulated SFR values
+                    sfrValue.textContent = '0.350';
+                    
+                    addToHistory('System calibration completed');
+                }
+            }, 300);
+        }
+
+        // Start authentication
+        function startAuthentication() {
+            if (!state.isCalibrated) {
+                alert("Please calibrate the system first!");
+                return;
+            }
+            
+            state.isAuthenticating = true;
+            updateStatus('Authentication started. Please smile!', 'detecting');
+            authBtn.disabled = true;
+            
+            // Reset smile timer
+            state.smileStartTime = Date.now();
+            clearInterval(state.smileTimerInterval);
+            
+            // Start smile timer
+            state.smileTimerInterval = setInterval(updateSmileTimer, 100);
+            
+            // Simulate smile detection
+            setTimeout(() => {
+                smileStatus.textContent = 'Detecting...';
+            }, 1000);
+            
+            // Simulate successful smile detection after 3 seconds
+            setTimeout(() => {
+                if (state.isAuthenticating) {
+                    smileStatus.textContent = 'Detected!';
+                    updateStatus('Smile detected! Verifying...', 'smiling');
+                    
+                    // Complete authentication after verification
+                    setTimeout(() => {
+                        completeAuthentication();
+                    }, 1000);
+                }
+            }, 3000);
+        }
+
+        // Update smile timer
+        function updateSmileTimer() {
+            if (!state.isAuthenticating) return;
+            
+            const currentTime = Date.now();
+            const elapsedSeconds = (currentTime - state.smileStartTime) / 1000;
+            const remainingSeconds = Math.max(0, 2.0 - elapsedSeconds);
+            
+            smileTimer.textContent = `${elapsedSeconds.toFixed(1)}s / 2.0s`;
+            smileTimerBar.style.width = `${(elapsedSeconds / 2.0) * 100}%`;
+            
+            if (elapsedSeconds >= 2.0) {
+                clearInterval(state.smileTimerInterval);
+            }
+        }
+
+        // Complete authentication
+        function completeAuthentication() {
+            state.isAuthenticating = false;
+            updateStatus('Authentication successful!', 'verified');
+            clearInterval(state.smileTimerInterval);
+            
+            // Record authentication
+            const timestamp = new Date().toLocaleString();
+            addToHistory(`Authentication successful at ${timestamp}`);
+            
+            // Show success screen
+            appScreen.style.display = 'none';
+            successScreen.style.display = 'block';
+        }
+
+        // Return to app from success screen
+        function returnToApp() {
+            successScreen.style.display = 'none';
+            appScreen.style.display = 'grid';
+            resetAuthentication();
+        }
+
+        // Stop system
+        function stopSystem() {
+            state.isCameraActive = false;
+            state.isCalibrated = false;
+            state.isAuthenticating = false;
+            
+            // Reset UI
+            videoFeed.src = "";
+            videoContainer.classList.remove('face-detected');
+            faceStatus.textContent = 'Not detected';
+            smileStatus.textContent = 'Inactive';
+            sfrValue.textContent = '0.000';
+            calibrationBar.style.width = '0%';
+            calibrationText.textContent = 'Calibration not started';
+            smileTimerBar.style.width = '0%';
+            smileTimer.textContent = '0.0s / 2.0s';
+            
+            // Enable/disable buttons
+            startCameraBtn.disabled = false;
+            calibrateBtn.disabled = true;
+            authBtn.disabled = true;
+            
+            updateStatus('System stopped. Ready to start again.', 'waiting');
+            addToHistory('System stopped by user');
+            
+            // Clear intervals
+            clearInterval(state.smileTimerInterval);
+        }
+
+        // Reset authentication for next attempt
+        function resetAuthentication() {
+            state.isAuthenticating = false;
+            smileStatus.textContent = 'Inactive';
+            smileTimerBar.style.width = '0%';
+            smileTimer.textContent = '0.0s / 2.0s';
+            authBtn.disabled = false;
+            updateStatus('Ready for next authentication.', 'waiting');
+        }
+
+        // Update status
+        function updateStatus(message, status) {
+            statusText.textContent = message;
+            
+            // Remove all status classes
+            statusIndicator.classList.remove(
+                'status-waiting', 
+                'status-detecting', 
+                'status-calibrating', 
+                'status-smiling', 
+                'status-verified'
+            );
+            
+            // Add appropriate status class
+            switch(status) {
+                case 'waiting':
+                    statusIndicator.classList.add('status-waiting');
+                    break;
+                case 'detecting':
+                    statusIndicator.classList.add('status-detecting');
+                    break;
+                case 'calibrating':
+                    statusIndicator.classList.add('status-calibrating');
+                    break;
+                case 'smiling':
+                    statusIndicator.classList.add('status-smiling');
+                    break;
+                case 'verified':
+                    statusIndicator.classList.add('status-verified');
+                    break;
+                default:
+                    statusIndicator.classList.add('status-waiting');
+            }
+        }
+
+        // Add to history
+        function addToHistory(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const historyItem = document.createElement('div');
+            historyItem.className = 'history-item';
+            historyItem.textContent = `[${timestamp}] ${message}`;
+            
+            historyList.prepend(historyItem);
+            state.authenticationHistory.unshift({timestamp, message});
+            
+            // Keep only last 10 items
+            if (historyList.children.length > 10) {
+                historyList.removeChild(historyList.lastChild);
+                state.authenticationHistory.pop();
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            addToHistory('System initialized');
+            
+            // Check if user is already logged in (for demo purposes)
+            const demoUser = 'admin';
+            if (!state.users[demoUser]) {
+                state.users[demoUser] = {
+                    password: 'admin',
+                    name: 'Administrator',
+                    createdAt: new Date().toISOString()
+                };
+                localStorage.setItem('smileAuthUsers', JSON.stringify(state.users));
+            }
+        });
+    </script>
+</body>
+</html>
